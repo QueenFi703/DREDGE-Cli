@@ -91,6 +91,7 @@ dredge = [
     "static/*.html",
     "static/*.css",
     "static/*.js",
+    "templates/*.html",
 ]
 
 [tool.black]

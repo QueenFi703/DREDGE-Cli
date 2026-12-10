@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Blueprint, current_app, jsonify, request, session, send_file
+from flask import Blueprint, current_app, jsonify, render_template, request, session, send_file
 from flask_login import current_user, login_required
 from .architecture import dredge_run_pipeline
 from .studio_provider import configured_model, run_live_pipeline, MAX_INPUT_CHARS, MAX_OUTPUT_TOKENS
@@ -215,6 +215,50 @@ def public_architecture():
     from flask import render_template_string
     return render_template_string((STATIC / 'studio_public.html').read_text(), page='architecture', error=None,
                                   github_enabled=False, google_enabled=False)
+
+
+def render_signed_in_workspace(workspace_path):
+    """Add the Tools navigation only to the authenticated workspace response."""
+    workspace = workspace_path.read_text(encoding='utf-8')
+    # A launch link, not federation: no Studio session or data is sent.
+    # Leave disabled unless the owner principal and separately gated app are configured.
+    detective_owner = os.getenv('STUDIO_DATA_DETECTIVE_OWNER_ID', '').strip()
+    detective_url = os.getenv('STUDIO_DATA_DETECTIVE_URL', '').strip()
+    detective_href = None
+    if detective_owner and current_user.get_id() == detective_owner and detective_url:
+        try:
+            parts = urlsplit(detective_url)
+        except ValueError:
+            parts = None
+        if (parts and parts.scheme == 'https' and parts.netloc == parts.hostname
+                and parts.hostname and parts.hostname.startswith('dredge-data-detective.')
+                and parts.hostname.endswith('.chatgpt.site') and parts.hostname.count('.') == 3
+                and parts.path in ('', '/') and not parts.query and not parts.fragment
+                and detective_url in (f'https://{parts.hostname}', f'https://{parts.hostname}/')):
+            detective_href = detective_url
+    cards = render_template('studio_tools.html', detective_href=detective_href)
+    insertions = (
+        ('/static/studio.js?v=live-astra-1', '/static/studio.js?v=studio-tools-1'),
+        ('</head>', '<link rel="stylesheet" href="/static/studio_tools.css?v=1"></head>'),
+        ('<nav class="workspace-tabs"', '<div class="studio-tools-shell">'
+         '<aside class="glass studio-tools-sidebar" aria-labelledby="studio-tools-heading">'
+         '<h2 id="studio-tools-heading">Tools</h2>'
+         '<p class="muted studio-tool-intro">Tools are separate from your recent work.</p>'
+         f'{cards}</aside><div class="studio-tools-content"><nav class="workspace-tabs"'),
+        ('</nav>\n<p id="feedback"', '<button id="tab-tools" role="tab" aria-controls="tools" '
+         'aria-selected="false" tabindex="-1" data-tab="tools" hidden>Tools</button></nav>\n'
+         '<p id="feedback"'),
+        ('<footer class="workspace-footer">', '<section id="tools" role="tabpanel" aria-labelledby="tab-tools" hidden>'
+         '<article class="glass"><h2>Tools</h2>'
+         '<p class="muted studio-tool-intro">Tools are separate from your recent work.</p>'
+         f'{cards}</article></section></div></div><footer class="workspace-footer">'),
+        ('<h2>Runs</h2>', '<h2>Recent work</h2>'),
+    )
+    # A changed workspace layout should fall back to the original page rather than hide saved work.
+    if all(workspace.count(marker) == 1 for marker, _ in insertions):
+        for marker, markup in insertions:
+            workspace = workspace.replace(marker, markup, 1)
+    return workspace
 
 
 @studio_bp.route('/preview')

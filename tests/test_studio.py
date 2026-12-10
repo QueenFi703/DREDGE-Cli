@@ -44,6 +44,62 @@ def approve(app, run_id):
     return reviewer.post(f'/api/studio/runs/{run_id}/review', json={'decision':'approve','note':'The local proposal is suitable for execution.'}, headers=headers)
 
 
+def test_tools_navigation_is_rendered_only_in_signed_in_workspace(app):
+    anonymous = app.test_client()
+    gated = anonymous.get('/advanced')
+    assert gated.status_code == 302
+    assert '/auth/login' in gated.headers['Location']
+    for path in ('/preview', '/static/studio_workspace.html', '/pilot-demo'):
+        public = anonymous.get(path)
+        assert public.status_code == 200
+        assert b'data-studio-workspace-link' not in public.data
+        assert b'studio_tools.css' not in public.data
+    viewer, _ = client_for(app, 'test:viewer')
+    private = viewer.get('/advanced')
+    assert private.status_code == 200
+    assert private.cache_control.no_store
+    assert b'id="tab-tools"' in private.data
+    assert b'aria-labelledby="studio-tools-heading"' in private.data
+    assert b'Recent work' in private.data
+    assert b'Approval required before execution' in private.data
+    assert b'Separate access' in private.data and b'Not connected here' in private.data
+    assert b'studio_tools.css' not in viewer.get('/preview').data
+    assert viewer.get('/templates/studio_tools.html').status_code == 404
+
+
+def test_data_detective_only_links_for_configured_studio_owner(app, monkeypatch):
+    url = 'https://dredge-data-detective.fictional.chatgpt.site'
+    monkeypatch.setenv('STUDIO_DATA_DETECTIVE_OWNER_ID', 'test:op')
+    monkeypatch.setenv('STUDIO_DATA_DETECTIVE_URL', url)
+    for user_id in ('test:admin', 'test:other', 'test:viewer'):
+        client, _ = client_for(app, user_id)
+        assert url.encode() not in client.get('/advanced').data
+    owner, _ = client_for(app)
+    page = owner.get('/advanced')
+    assert page.cache_control.no_store
+    assert page.data.count(f'href="{url}"'.encode()) == 2
+    assert b'Separate sign-in' in page.data
+    for path in ('/preview', '/pilot-demo', '/static/studio_workspace.html'):
+        assert url.encode() not in owner.get(path).data
+
+
+@pytest.mark.parametrize('url', [
+    'https://dredge-data-detective.fictional.chatgpt.site/?auth=example',
+    'https://dredge-data-detective.fictional.chatgpt.site.evil.example',
+    'https://dredge-data-detective.fictional.chatgpt.site:443/',
+    'https://dredge-data-detective.fictional.chatgpt.site@external.example',
+    'http://dredge-data-detective.fictional.chatgpt.site',
+    'https://[invalid',
+])
+def test_data_detective_rejects_unexpected_destinations(app, monkeypatch, url):
+    monkeypatch.setenv('STUDIO_DATA_DETECTIVE_OWNER_ID', 'test:op')
+    monkeypatch.setenv('STUDIO_DATA_DETECTIVE_URL', url)
+    client, _ = client_for(app)
+    page = client.get('/advanced')
+    assert url.encode() not in page.data
+    assert b'Not connected here' in page.data
+
+
 def test_public_preview_does_not_touch_account_or_storage(app):
     anonymous = app.test_client()
     for path in ['/auth/login','/architecture','/preview']:

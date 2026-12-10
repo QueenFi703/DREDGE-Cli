@@ -282,6 +282,9 @@ def create_app():
         if not html_file.exists():
             return jsonify({"error": "Dashboard file not found"}), 404
         
+        if html_file.name == 'studio_workspace.html':
+            from .studio import render_signed_in_workspace
+            return render_signed_in_workspace(html_file)
         return send_file(html_file, mimetype='text/html')
 
     @app.route('/advanced/toolkit')

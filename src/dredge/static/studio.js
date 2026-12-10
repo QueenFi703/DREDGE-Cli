@@ -50,6 +50,21 @@
       if (next !== null) { event.preventDefault(); selectTab(tabs[next].dataset.tab, true); }
     });
   });
+  const toolsTab = $('tab-tools');
+  if (toolsTab) {
+    const mobileTools = window.matchMedia('(max-width: 760px)');
+    const syncToolsTab = () => {
+      if (!mobileTools.matches && toolsTab.getAttribute('aria-selected') === 'true') {
+        selectTab('execution', $('tools').contains(document.activeElement) || document.activeElement === toolsTab);
+      }
+      toolsTab.hidden = !mobileTools.matches;
+    };
+    syncToolsTab();
+    mobileTools.addEventListener('change', syncToolsTab);
+    document.querySelectorAll('[data-studio-workspace-link]').forEach(link => {
+      link.addEventListener('click', event => { event.preventDefault(); selectTab('execution', true); });
+    });
+  }
   let compact = false;
   try { compact = localStorage.getItem('dredge.studio.compact') === 'true'; } catch (_) {}
   function setCompact(value) {
