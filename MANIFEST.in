@@ -8,6 +8,7 @@ include FIBOT_QUICK_REFERENCE.txt
 
 recursive-include src/dredge *.py
 recursive-include src/dredge/static *.html *.css *.js *.json
+recursive-include src/dredge/templates *.html
 
 recursive-exclude * __pycache__
 recursive-exclude * *.py[cod]

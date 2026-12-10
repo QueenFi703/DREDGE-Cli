@@ -1,0 +1,21 @@
+<div class="studio-tool-cards">
+  <a class="studio-tool-card" href="https://huggingface.co/spaces/QueenFi/Dredge-Echo" target="_blank" rel="noopener noreferrer">
+    <span class="studio-tool-icon" aria-hidden="true">◇</span>
+    <span><strong>Echo <span aria-hidden="true">↗</span></strong><span>Check claims against sources.</span><small>Read only · Public demo · Opens in a new tab</small></span>
+  </a>
+  <a class="studio-tool-card studio-tool-card-current" href="#tab-execution" data-studio-workspace-link>
+    <span class="studio-tool-icon" aria-hidden="true">✓</span>
+    <span><strong>Studio</strong><span>Review evidence and open saved runs.</span><small>Approval required before execution</small></span>
+  </a>
+  {% if detective_href %}
+  <a class="studio-tool-card" href="{{ detective_href }}" target="_blank" rel="noopener noreferrer">
+    <span class="studio-tool-icon" aria-hidden="true">▥</span>
+    <span><strong>Data Detective <span aria-hidden="true">↗</span></strong><span>Explore an uploaded CSV.</span><small>Separate sign-in · Opens in a new tab</small></span>
+  </a>
+  {% else %}
+  <div class="studio-tool-card studio-tool-card-unavailable">
+    <span class="studio-tool-icon" aria-hidden="true">▥</span>
+    <span><strong>Data Detective</strong><span>Explore an uploaded CSV.</span><small>Separate access · Not connected here</small></span>
+  </div>
+  {% endif %}
+</div>
